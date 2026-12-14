@@ -39,7 +39,7 @@ import static org.springframework.test.web.servlet
         .result.MockMvcResultMatchers.*;
 
 @WebMvcTest(CitaController.class)
-@Import(SecurityConfig.class)
+@Import({SecurityConfig.class, com.petsalud.backendpetsalud.assembler.CitaModelAssembler.class})
 class CitaControllerTest {
 
     @Autowired
@@ -283,8 +283,8 @@ class CitaControllerTest {
 
         mockMvc.perform(get("/api/citas/mascota/1"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.length()").value(1))
-                .andExpect(jsonPath("$[0].estado")
+                .andExpect(jsonPath("$._embedded.citas.length()").value(1))
+                .andExpect(jsonPath("$._embedded.citas[0].estado")
                         .value("Agendada"));
 
         verify(citaService)
@@ -310,8 +310,8 @@ class CitaControllerTest {
 
         mockMvc.perform(get("/api/citas/veterinario/2"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.length()").value(1))
-                .andExpect(jsonPath("$[0].motivo")
+                .andExpect(jsonPath("$._embedded.citas.length()").value(1))
+                .andExpect(jsonPath("$._embedded.citas[0].motivo")
                         .value("Control veterinario"));
 
         verify(usuarioService)
@@ -341,7 +341,7 @@ class CitaControllerTest {
                 .param("inicio", inicio.toString())
                 .param("fin", fin.toString()))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.length()").value(1));
+                .andExpect(jsonPath("$._embedded.citas.length()").value(1));
 
         verify(citaService)
                 .listarCitasEntreFechas(inicio, fin);

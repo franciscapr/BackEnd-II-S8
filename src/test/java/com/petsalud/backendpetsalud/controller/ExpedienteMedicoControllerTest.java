@@ -40,7 +40,7 @@ import static org.springframework.test.web.servlet
         .result.MockMvcResultMatchers.*;
 
 @WebMvcTest(ExpedienteMedicoController.class)
-@Import(SecurityConfig.class)
+@Import({SecurityConfig.class, com.petsalud.backendpetsalud.assembler.ExpedienteMedicoModelAssembler.class})
 class ExpedienteMedicoControllerTest {
 
     @Autowired
@@ -281,8 +281,8 @@ class ExpedienteMedicoControllerTest {
 
         mockMvc.perform(get("/api/expedientes/mascota/1"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.length()").value(1))
-                .andExpect(jsonPath("$[0].id").value(1));
+                .andExpect(jsonPath("$._embedded.expedientes.length()").value(1))
+                .andExpect(jsonPath("$._embedded.expedientes[0].id").value(1));
 
         verify(expedienteMedicoService)
                 .listarRegistrosPorMascota(1L);
@@ -302,7 +302,7 @@ class ExpedienteMedicoControllerTest {
 
         mockMvc.perform(get("/api/expedientes/mascota/99"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.length()").value(0));
+                .andExpect(jsonPath("$._embedded.expedientes.length()").value(0));
 
         verify(expedienteMedicoService)
                 .listarRegistrosPorMascota(99L);

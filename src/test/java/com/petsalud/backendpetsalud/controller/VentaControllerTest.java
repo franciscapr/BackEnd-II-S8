@@ -30,7 +30,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 @WebMvcTest(VentaController.class)
-@Import(SecurityConfig.class)
+@Import({SecurityConfig.class, com.petsalud.backendpetsalud.assembler.VentaModelAssembler.class})
 class VentaControllerTest {
 
     @Autowired
@@ -202,8 +202,8 @@ class VentaControllerTest {
 
         mockMvc.perform(get("/api/ventas/usuario/1"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.length()").value(1))
-                .andExpect(jsonPath("$[0].total").value(15000));
+                .andExpect(jsonPath("$._embedded.ventas.length()").value(1))
+                .andExpect(jsonPath("$._embedded.ventas[0].total").value(15000));
 
         verify(ventaService).listarVentasPorUsuario(1L);
     }
@@ -221,7 +221,7 @@ class VentaControllerTest {
 
         mockMvc.perform(get("/api/ventas/usuario/1"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.length()").value(0));
+                .andExpect(jsonPath("$._embedded.ventas.length()").value(0));
 
         verify(ventaService).listarVentasPorUsuario(1L);
     }
@@ -238,9 +238,9 @@ class VentaControllerTest {
 
         mockMvc.perform(get("/api/ventas"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.length()").value(2))
-                .andExpect(jsonPath("$[0].total").value(15000))
-                .andExpect(jsonPath("$[1].total").value(25000));
+                .andExpect(jsonPath("$._embedded.ventas.length()").value(2))
+                .andExpect(jsonPath("$._embedded.ventas[0].total").value(15000))
+                .andExpect(jsonPath("$._embedded.ventas[1].total").value(25000));
 
         verify(ventaService).listarTodasLasVentas();
     }

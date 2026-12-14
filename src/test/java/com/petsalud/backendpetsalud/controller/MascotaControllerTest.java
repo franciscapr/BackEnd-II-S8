@@ -29,7 +29,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 @WebMvcTest(MascotaController.class)
-@Import(SecurityConfig.class)
+@Import({SecurityConfig.class, com.petsalud.backendpetsalud.assembler.MascotaModelAssembler.class})
 class MascotaControllerTest {
 
     @Autowired
@@ -237,8 +237,8 @@ class MascotaControllerTest {
 
         mockMvc.perform(get("/api/mascotas/propietario/1"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.length()").value(1))
-                .andExpect(jsonPath("$[0].nombre").value("Luna"));
+                .andExpect(jsonPath("$._embedded.mascotas.length()").value(1))
+                .andExpect(jsonPath("$._embedded.mascotas[0].nombre").value("Luna"));
 
         verify(mascotaService)
                 .listarMascotasPorPropietario(1L);
@@ -255,7 +255,7 @@ class MascotaControllerTest {
 
         mockMvc.perform(get("/api/mascotas/propietario/99"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.length()").value(0));
+                .andExpect(jsonPath("$._embedded.mascotas.length()").value(0));
 
         verify(mascotaService)
                 .listarMascotasPorPropietario(99L);

@@ -29,7 +29,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 @WebMvcTest(UsuarioController.class)
-@Import(SecurityConfig.class)
+@Import({SecurityConfig.class, com.petsalud.backendpetsalud.assembler.UsuarioModelAssembler.class})
 class UsuarioControllerTest {
 
     @Autowired
@@ -120,8 +120,8 @@ class UsuarioControllerTest {
 
         mockMvc.perform(get("/api/usuarios"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$[0].nombre").value("Ana"))
-                .andExpect(jsonPath("$[0].email")
+                .andExpect(jsonPath("$._embedded.usuarios[0].nombre").value("Ana"))
+                .andExpect(jsonPath("$._embedded.usuarios[0].email")
                         .value("ana@petsalud.cl"));
 
         verify(usuarioService).listarUsuarios();

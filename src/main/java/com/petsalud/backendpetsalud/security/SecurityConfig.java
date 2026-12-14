@@ -36,6 +36,14 @@ public class SecurityConfig {
 
             .authorizeHttpRequests(auth -> auth
 
+                .requestMatchers(
+                        "/swagger-ui.html",
+                        "/swagger-ui/**",
+                        "/v3/api-docs",
+                        "/v3/api-docs/**",
+                        "/v3/api-docs.yaml"
+                ).permitAll()
+
                 // Registro publico y login
                 .requestMatchers(
                     HttpMethod.POST,
@@ -78,6 +86,16 @@ public class SecurityConfig {
                     "/api/ventas",
                     "/api/ventas/**")
                     .hasAnyAuthority("CLIENTE", "ADMIN")
+
+                    // Administracion del catalogo de productos
+                .requestMatchers(HttpMethod.POST, "/api/productos")
+                    .hasAuthority("ADMIN")
+
+                .requestMatchers(HttpMethod.PUT, "/api/productos/**")
+                    .hasAuthority("ADMIN")
+
+                .requestMatchers(HttpMethod.DELETE, "/api/productos/**")
+                    .hasAuthority("ADMIN")
 
                 // Otros endpoints requieren autenticacion
                 .anyRequest().authenticated()

@@ -1,7 +1,13 @@
-
 package com.petsalud.backendpetsalud.controller;
 
 import com.petsalud.backendpetsalud.entity.Cita;
+import com.petsalud.backendpetsalud.dto.CitaDto;
+import com.petsalud.backendpetsalud.assembler.CitaModelAssembler;
+import org.springframework.hateoas.EntityModel;
+import org.springframework.hateoas.CollectionModel;
+import org.springframework.hateoas.MediaTypes;
+import static org.springframework.hateoas.server.mvc.WebMvcLinkBuilder.linkTo;
+import static org.springframework.hateoas.server.mvc.WebMvcLinkBuilder.methodOn;
 import com.petsalud.backendpetsalud.entity.Mascota;
 import com.petsalud.backendpetsalud.entity.Usuario;
 
@@ -20,8 +26,19 @@ import java.time.format.DateTimeParseException;
 import java.util.List;
 import java.util.Optional;
 
+// Documentación OpenAPI
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.responses.ApiResponses;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.Schema;
+
 @RestController
 @RequestMapping("/api/citas")
+@Tag(name = "Citas Médicas",
+     description = "Gestión de agendamiento, consultas, actualización y cancelación de citas veterinarias")
 public class CitaController {
 
     @Autowired
@@ -33,15 +50,71 @@ public class CitaController {
     @Autowired
     private UsuarioService usuarioService;
 
+    @Autowired
+    private CitaModelAssembler citaModelAssembler;
+
+
+    // SEMANA 8: Listar todas las citas
+
+    @Operation(
+        summary = "Listar todas las citas médicas",
+        description = "Obtiene todas las citas registradas en PETSALUD. Acceso exclusivo para administradores."
+    )
+    @ApiResponses({
+        @ApiResponse(responseCode = "200",
+            description = "Listado obtenido correctamente"),
+        @ApiResponse(responseCode = "401",
+            description = "Usuario no autenticado", content = @Content),
+        @ApiResponse(responseCode = "403",
+            description = "Acceso exclusivo para administradores", content = @Content)
+    })
+    @GetMapping(produces = MediaTypes.HAL_JSON_VALUE)
+    public ResponseEntity<CollectionModel<EntityModel<CitaDto>>> listarTodasLasCitas(
+            @Parameter(hidden = true)
+            Authentication authentication) {
+
+        // Solamente administradores
+        if (!esAdministrador(authentication)) {
+
+            return ResponseEntity
+                    .status(HttpStatus.FORBIDDEN)
+                    .build();
+        }
+
+        List<Cita> citas = citaService.listarTodasLasCitas();
+
+        return ResponseEntity.ok(citaModelAssembler.toCollectionModel(citas, authentication,
+                linkTo(methodOn(CitaController.class).listarTodasLasCitas(null)).withSelfRel()));
+    }
 
     // AGENDAR CITA
 
-    @PostMapping
-    public ResponseEntity<Cita> agendarCita(
+    @Operation(
+        summary = "Agendar una cita médica",
+        description = "Registra una cita para una mascota con un veterinario. El administrador o propietario autorizado puede agendar una cita, sujeta a las validaciones del servicio."
+    )
+    @ApiResponses({
+        @ApiResponse(responseCode = "200",
+            description = "Cita agendada correctamente"),
+        @ApiResponse(responseCode = "500", description = "Error interno o excepción de negocio no controlada"),
+        @ApiResponse(responseCode = "400",
+            description = "Parámetros faltantes, tipo incorrecto o formato de fecha inválido", content = @Content),
+        @ApiResponse(responseCode = "401",
+            description = "Usuario no autenticado", content = @Content),
+        @ApiResponse(responseCode = "403",
+            description = "Sin permisos sobre la mascota o token CSRF inválido o ausente", content = @Content)
+    })
+    @PostMapping(produces = MediaTypes.HAL_JSON_VALUE)
+    public ResponseEntity<EntityModel<CitaDto>> agendarCita(
+            @Parameter(description = "Identificador de la mascota", example = "1")
             @RequestParam Long mascotaId,
+            @Parameter(description = "Identificador del veterinario", example = "2")
             @RequestParam Long veterinarioId,
+            @Parameter(description = "Fecha y hora futura local en formato ISO 8601, sin zona horaria", example = "2027-01-15T10:30:00")
             @RequestParam String fechaHora,
+            @Parameter(description = "Motivo de la consulta veterinaria", example = "Control preventivo")
             @RequestParam String motivo,
+            @Parameter(hidden = true)
             Authentication authentication) {
 
         // Comprobar permiso sobre la mascota
@@ -74,15 +147,33 @@ public class CitaController {
                 fechaHoraParsed,
                 motivo);
 
-        return ResponseEntity.ok(nuevaCita);
+        return ResponseEntity.ok(citaModelAssembler.toModel(nuevaCita, authentication));
     }
 
 
     // OBTENER CITA POR ID
 
-    @GetMapping("/{id}")
-    public ResponseEntity<Cita> obtenerCitaPorId(
+    @Operation(
+        summary = "Obtener una cita por ID",
+        description = "Consulta una cita. Acceso para administradores, propietarios y veterinarios asignados."
+    )
+    @ApiResponses({
+        @ApiResponse(responseCode = "200",
+            description = "Cita encontrada correctamente"),
+        @ApiResponse(responseCode = "400",
+            description = "Identificador con formato inválido", content = @Content),
+        @ApiResponse(responseCode = "401",
+            description = "Usuario no autenticado", content = @Content),
+        @ApiResponse(responseCode = "403",
+            description = "Sin permisos para consultar la cita", content = @Content),
+        @ApiResponse(responseCode = "404",
+            description = "Cita no encontrada", content = @Content)
+    })
+    @GetMapping(value = "/{id}", produces = MediaTypes.HAL_JSON_VALUE)
+    public ResponseEntity<EntityModel<CitaDto>> obtenerCitaPorId(
+            @Parameter(description = "Identificador de la cita", example = "1")
             @PathVariable Long id,
+            @Parameter(hidden = true)
             Authentication authentication) {
 
         Optional<Cita> resultado =
@@ -102,16 +193,37 @@ public class CitaController {
                     .build();
         }
 
-        return ResponseEntity.ok(cita);
+        return ResponseEntity.ok(citaModelAssembler.toModel(cita, authentication));
     }
 
 
     // ACTUALIZAR ESTADO DE CITA
 
-    @PutMapping("/{id}/estado")
-    public ResponseEntity<Cita> actualizarEstadoCita(
+    @Operation(
+        summary = "Actualizar el estado de una cita",
+        description = "Permite modificar el estado de una cita a administradores y veterinarios asignados."
+    )
+    @ApiResponses({
+        @ApiResponse(responseCode = "200",
+            description = "Estado actualizado correctamente"),
+        @ApiResponse(responseCode = "500", description = "Error interno o excepción de negocio no controlada"),
+        @ApiResponse(responseCode = "400",
+            description = "Parámetros faltantes o identificador con formato inválido", content = @Content),
+        @ApiResponse(responseCode = "401",
+            description = "Usuario no autenticado", content = @Content),
+        @ApiResponse(responseCode = "403",
+            description = "Sin permisos para modificar la cita o token CSRF inválido o ausente", content = @Content),
+        @ApiResponse(responseCode = "404",
+            description = "Cita no encontrada", content = @Content)
+    })
+    @PutMapping(value = "/{id}/estado", produces = MediaTypes.HAL_JSON_VALUE)
+    public ResponseEntity<EntityModel<CitaDto>> actualizarEstadoCita(
+            @Parameter(description = "Identificador de la cita", example = "1")
             @PathVariable Long id,
+            @Parameter(description = "Nuevo estado de la cita", example = "Confirmada",
+                schema = @Schema(allowableValues = {"Agendada", "Confirmada", "Atendida", "Completada", "Cancelada"}))
             @RequestParam String estado,
+            @Parameter(hidden = true)
             Authentication authentication) {
 
         // Solamente veterinarios y administradores
@@ -147,15 +259,33 @@ public class CitaController {
                 citaService.actualizarEstadoCita(
                         id, estado);
 
-        return ResponseEntity.ok(citaActualizada);
+        return ResponseEntity.ok(citaModelAssembler.toModel(citaActualizada, authentication));
     }
 
 
     // CANCELAR CITA
 
+    @Operation(
+        summary = "Cancelar una cita médica",
+        description = "Elimina una cita existente. Acceso para administradores, propietarios y veterinarios asignados."
+    )
+    @ApiResponses({
+        @ApiResponse(responseCode = "204",
+            description = "Cita cancelada correctamente", content = @Content),
+        @ApiResponse(responseCode = "400",
+            description = "Identificador con formato inválido", content = @Content),
+        @ApiResponse(responseCode = "401",
+            description = "Usuario no autenticado", content = @Content),
+        @ApiResponse(responseCode = "403",
+            description = "Sin permisos para cancelar la cita o token CSRF inválido o ausente", content = @Content),
+        @ApiResponse(responseCode = "404",
+            description = "Cita no encontrada", content = @Content)
+    })
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> cancelarCita(
+            @Parameter(description = "Identificador de la cita", example = "1")
             @PathVariable Long id,
+            @Parameter(hidden = true)
             Authentication authentication) {
 
         Optional<Cita> resultado =
@@ -183,9 +313,25 @@ public class CitaController {
 
     // LISTAR CITAS POR MASCOTA
 
-    @GetMapping("/mascota/{mascotaId}")
-    public ResponseEntity<List<Cita>> listarCitasPorMascota(
+    @Operation(
+        summary = "Listar citas por mascota",
+        description = "Consulta las citas asociadas a una mascota. Acceso para administradores y propietarios autorizados."
+    )
+    @ApiResponses({
+        @ApiResponse(responseCode = "200",
+            description = "Listado obtenido correctamente"),
+        @ApiResponse(responseCode = "400",
+            description = "Identificador con formato inválido", content = @Content),
+        @ApiResponse(responseCode = "401",
+            description = "Usuario no autenticado", content = @Content),
+        @ApiResponse(responseCode = "403",
+            description = "Sin permisos sobre la mascota", content = @Content)
+    })
+    @GetMapping(value = "/mascota/{mascotaId}", produces = MediaTypes.HAL_JSON_VALUE)
+    public ResponseEntity<CollectionModel<EntityModel<CitaDto>>> listarCitasPorMascota(
+            @Parameter(description = "Identificador de la mascota", example = "1")
             @PathVariable Long mascotaId,
+            @Parameter(hidden = true)
             Authentication authentication) {
 
         if (!tienePermisoMascota(
@@ -200,16 +346,33 @@ public class CitaController {
                 citaService.listarCitasPorMascota(
                         mascotaId);
 
-        return ResponseEntity.ok(citas);
+        return ResponseEntity.ok(citaModelAssembler.toCollectionModel(citas, authentication,
+                linkTo(methodOn(CitaController.class).listarCitasPorMascota(mascotaId, null)).withSelfRel()));
     }
 
 
     // LISTAR CITAS POR VETERINARIO
 
-    @GetMapping("/veterinario/{veterinarioId}")
-    public ResponseEntity<List<Cita>>
+    @Operation(
+        summary = "Listar citas por veterinario",
+        description = "Consulta la agenda de un veterinario. Acceso para administradores y el profesional correspondiente."
+    )
+    @ApiResponses({
+        @ApiResponse(responseCode = "200",
+            description = "Agenda obtenida correctamente"),
+        @ApiResponse(responseCode = "400",
+            description = "Identificador con formato inválido", content = @Content),
+        @ApiResponse(responseCode = "401",
+            description = "Usuario no autenticado", content = @Content),
+        @ApiResponse(responseCode = "403",
+            description = "Sin permisos para consultar la agenda", content = @Content)
+    })
+    @GetMapping(value = "/veterinario/{veterinarioId}", produces = MediaTypes.HAL_JSON_VALUE)
+    public ResponseEntity<CollectionModel<EntityModel<CitaDto>>>
             listarCitasPorVeterinario(
+                    @Parameter(description = "Identificador del veterinario", example = "2")
                     @PathVariable Long veterinarioId,
+                    @Parameter(hidden = true)
                     Authentication authentication) {
 
         if (!tienePermisoVeterinario(
@@ -224,16 +387,34 @@ public class CitaController {
                 citaService.listarCitasPorVeterinario(
                         veterinarioId);
 
-        return ResponseEntity.ok(citas);
+        return ResponseEntity.ok(citaModelAssembler.toCollectionModel(citas, authentication,
+                linkTo(methodOn(CitaController.class).listarCitasPorVeterinario(veterinarioId, null)).withSelfRel()));
     }
 
 
     // LISTAR CITAS ENTRE FECHAS
 
-    @GetMapping("/entre-fechas")
-    public ResponseEntity<List<Cita>> listarCitasEntreFechas(
+    @Operation(
+        summary = "Listar citas entre fechas",
+        description = "Consulta las citas registradas dentro de un intervalo de fechas. Acceso exclusivo para administradores."
+    )
+    @ApiResponses({
+        @ApiResponse(responseCode = "200",
+            description = "Listado obtenido correctamente"),
+        @ApiResponse(responseCode = "400",
+            description = "Formato o intervalo de fechas inválido, o parámetros faltantes", content = @Content),
+        @ApiResponse(responseCode = "401",
+            description = "Usuario no autenticado", content = @Content),
+        @ApiResponse(responseCode = "403",
+            description = "Acceso exclusivo para administradores", content = @Content)
+    })
+    @GetMapping(value = "/entre-fechas", produces = MediaTypes.HAL_JSON_VALUE)
+    public ResponseEntity<CollectionModel<EntityModel<CitaDto>>> listarCitasEntreFechas(
+            @Parameter(description = "Inicio del intervalo en formato ISO 8601 local", example = "2027-01-01T00:00:00")
             @RequestParam String inicio,
+            @Parameter(description = "Fin del intervalo en formato ISO 8601 local", example = "2027-01-31T23:59:59")
             @RequestParam String fin,
+            @Parameter(hidden = true)
             Authentication authentication) {
 
         // Solamente administradores
@@ -267,7 +448,8 @@ public class CitaController {
                 citaService.listarCitasEntreFechas(
                         inicioParsed, finParsed);
 
-        return ResponseEntity.ok(citas);
+        return ResponseEntity.ok(citaModelAssembler.toCollectionModel(citas, authentication,
+                linkTo(methodOn(CitaController.class).listarCitasEntreFechas(inicio, fin, null)).withSelfRel()));
     }
 
 

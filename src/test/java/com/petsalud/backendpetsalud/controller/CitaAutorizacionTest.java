@@ -39,7 +39,7 @@ import static org.springframework.test.web.servlet
         .result.MockMvcResultMatchers.*;
 
 @WebMvcTest(CitaController.class)
-@Import(SecurityConfig.class)
+@Import({SecurityConfig.class, com.petsalud.backendpetsalud.assembler.CitaModelAssembler.class})
 class CitaAutorizacionTest {
 
     @Autowired
@@ -328,7 +328,7 @@ class CitaAutorizacionTest {
                                 new SimpleGrantedAuthority(
                                         "VETERINARIO"))))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$[0].id").value(1));
+                .andExpect(jsonPath("$._embedded.citas[0].id").value(1));
     }
 
     // TEST 11: Administrador puede consultar cualquier cita

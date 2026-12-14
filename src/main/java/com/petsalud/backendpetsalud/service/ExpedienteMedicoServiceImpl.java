@@ -130,4 +130,12 @@ public class ExpedienteMedicoServiceImpl
 
         expedienteMedicoRepository.deleteById(id);
     }
+
+    // SEMANA 8: Listar todos los expedientes médicos
+
+    @Override
+    public List<ExpedienteMedico> listarTodosLosExpedientes() {
+
+    return expedienteMedicoRepository.findAll();
+    }
 }

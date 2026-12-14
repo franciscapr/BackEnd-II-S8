@@ -39,7 +39,7 @@ import static org.springframework.test.web.servlet
         .result.MockMvcResultMatchers.status;
 
 @WebMvcTest(ExpedienteMedicoController.class)
-@Import(SecurityConfig.class)
+@Import({SecurityConfig.class, com.petsalud.backendpetsalud.assembler.ExpedienteMedicoModelAssembler.class})
 class SecurityConfigTest {
 
     @Autowired

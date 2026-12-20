@@ -2,17 +2,16 @@ package com.petsalud.backendpetsalud.security;
 
 import com.nimbusds.jose.jwk.source.ImmutableSecret;
 import java.security.NoSuchAlgorithmException;
+import java.util.Base64;
 import javax.crypto.KeyGenerator;
 import javax.crypto.SecretKey;
+import javax.crypto.spec.SecretKeySpec;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
-import org.springframework.security.oauth2.jwt.JwtDecoder;
-import org.springframework.security.oauth2.jwt.JwtEncoder;
-import org.springframework.security.oauth2.jwt.JwtValidators;
-import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
-import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
+import org.springframework.security.oauth2.jwt.*;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
 import org.springframework.security.oauth2.server.resource.authentication.JwtGrantedAuthoritiesConverter;
 
@@ -21,10 +20,24 @@ public class JwtConfig {
 
     public static final String ISSUER = "petsalud";
 
-    // Generacion de clave secreta de 256 bits
     @Bean
-    public SecretKey jwtKey() throws NoSuchAlgorithmException {
+    public SecretKey jwtKey(
+            @Value("${JWT_SECRET:}") String secret)
+            throws NoSuchAlgorithmException {
 
+        if (!secret.isBlank()) {
+
+            byte[] key = Base64.getDecoder().decode(secret);
+
+            if (key.length < 32) {
+                throw new IllegalArgumentException(
+                        "La clave JWT requiere al menos 256 bits");
+            }
+
+            return new SecretKeySpec(key, "HmacSHA256");
+        }
+
+        // Clave temporal para pruebas y ejecucion independiente
         KeyGenerator generator =
                 KeyGenerator.getInstance("HmacSHA256");
 
@@ -33,7 +46,6 @@ public class JwtConfig {
         return generator.generateKey();
     }
 
-    // Codificacion y firma de tokens JWT
     @Bean
     public JwtEncoder jwtEncoder(SecretKey key) {
 
@@ -41,7 +53,6 @@ public class JwtConfig {
                 new ImmutableSecret<>(key));
     }
 
-    // Validacion de firma, emisor y vigencia
     @Bean
     public JwtDecoder jwtDecoder(SecretKey key) {
 
@@ -56,7 +67,6 @@ public class JwtConfig {
         return decoder;
     }
 
-    // Conversion de roles JWT a autoridades de Spring Security
     @Bean
     public JwtAuthenticationConverter jwtAuthenticationConverter() {
 

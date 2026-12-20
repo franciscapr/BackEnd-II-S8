@@ -31,3 +31,9 @@ build/
 
 ### VS Code ###
 .vscode/
+
+# Microservicios
+ms-reportes/target/
+ms-inventario/target/
+ms-notificaciones/target/
+.env

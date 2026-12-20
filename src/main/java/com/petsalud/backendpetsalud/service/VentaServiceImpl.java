@@ -4,6 +4,8 @@ package com.petsalud.backendpetsalud.service;
 import com.petsalud.backendpetsalud.entity.Producto;
 import com.petsalud.backendpetsalud.entity.Usuario;
 import com.petsalud.backendpetsalud.entity.Venta;
+import com.petsalud.backendpetsalud.entity.Sucursal;
+import com.petsalud.backendpetsalud.entity.Recompensa;
 
 import com.petsalud.backendpetsalud.repository.ProductoRepository;
 import com.petsalud.backendpetsalud.repository.UsuarioRepository;
@@ -30,10 +32,26 @@ public class VentaServiceImpl implements VentaService {
     @Autowired
     private ProductoRepository productoRepository;
 
+    @Autowired
+    private RecompensaService recompensaService;
+
+    @Autowired
+    private InventarioService inventarioService;
+
     @Override
     @Transactional
     public Venta realizarVenta(
             Long usuarioId, List<Long> productosIds) {
+
+        return realizarVenta(usuarioId, productosIds, null);
+    }
+
+    @Override
+    @Transactional
+    public Venta realizarVenta(
+            Long usuarioId,
+            List<Long> productosIds,
+            Sucursal sucursal) {
 
         // ETAPA 1: Validar que la venta contenga productos
 
@@ -98,6 +116,9 @@ public class VentaServiceImpl implements VentaService {
 
         for (Producto producto : productos) {
 
+            inventarioService.descontarPorVenta(
+                    producto.getId(), sucursal);
+
             producto.setStock(producto.getStock() - 1);
 
             productoRepository.save(producto);
@@ -114,7 +135,23 @@ public class VentaServiceImpl implements VentaService {
 
         // ETAPA 7: Guardar la venta
 
-        return ventaRepository.save(venta);
+        Venta ventaGuardada = ventaRepository.save(venta);
+
+        // ETAPA 8: Fidelizacion automatica por compras
+        int puntos = total.divideToIntegralValue(
+                new BigDecimal("1000")).intValueExact();
+
+        if (puntos > 0) {
+
+            Recompensa recompensa = Recompensa.builder()
+                    .puntos(puntos)
+                    .descripcion("Puntos por compra Nro. " + ventaGuardada.getId())
+                    .build();
+
+            recompensaService.agregarRecompensa(usuarioId, recompensa);
+        }
+
+        return ventaGuardada;
     }
 
     @Override

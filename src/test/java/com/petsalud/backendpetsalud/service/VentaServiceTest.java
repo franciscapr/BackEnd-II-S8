@@ -37,6 +37,12 @@ class VentaServiceTest {
     @Mock
     private ProductoRepository productoRepository;
 
+    @Mock
+    private RecompensaService recompensaService;
+
+    @Mock
+    private InventarioService inventarioService;
+
     @InjectMocks
     private VentaServiceImpl ventaService;
 
@@ -471,4 +477,45 @@ void impedirDescuentoConSegundoProductoInvalido() {
     );
 }
 
+
+    @Test
+    void generarPuntosAutomaticamentePorCompra() {
+
+        producto1.setPrecio(new BigDecimal("14990"));
+
+        when(usuarioRepository.findById(1L))
+                .thenReturn(Optional.of(usuario));
+
+        when(productoRepository.findAllById(List.of(1L)))
+                .thenReturn(List.of(producto1));
+
+        when(ventaRepository.save(any(Venta.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+
+        ventaService.realizarVenta(1L, List.of(1L));
+
+        verify(recompensaService).agregarRecompensa(
+                eq(1L),
+                argThat(recompensa ->
+                        recompensa.getPuntos() == 14));
+    }
+
+    @Test
+    void compraInferiorAMilNoGeneraPuntos() {
+
+        producto1.setPrecio(new BigDecimal("990"));
+
+        when(usuarioRepository.findById(1L))
+                .thenReturn(Optional.of(usuario));
+
+        when(productoRepository.findAllById(List.of(1L)))
+                .thenReturn(List.of(producto1));
+
+        when(ventaRepository.save(any(Venta.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+
+        ventaService.realizarVenta(1L, List.of(1L));
+
+        verifyNoInteractions(recompensaService);
+    }
 }

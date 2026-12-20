@@ -1,4 +1,5 @@
 package com.petsalud.backendpetsalud.controller;
+import com.petsalud.backendpetsalud.entity.Sucursal;
 
 import com.petsalud.backendpetsalud.entity.Venta;
 import com.petsalud.backendpetsalud.dto.VentaDto;
@@ -96,6 +97,8 @@ public class VentaController {
     public ResponseEntity<EntityModel<VentaDto>> realizarVenta(
             @Parameter(description = "Identificador del usuario comprador", example = "1")
             @RequestParam Long usuarioId,
+            @Parameter(description = "Sucursal de la venta", example = "VINA_DEL_MAR")
+            @RequestParam(required = false) Sucursal sucursal,
             @io.swagger.v3.oas.annotations.parameters.RequestBody(
                     description = "Lista de identificadores de los productos que se venderán.",
                     required = true,
@@ -108,7 +111,9 @@ public class VentaController {
         if (!tienePermisoUsuario(usuarioId, authentication)) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
         }
-        Venta nuevaVenta = ventaService.realizarVenta(usuarioId, productosIds);
+        Venta nuevaVenta = sucursal == null
+                ? ventaService.realizarVenta(usuarioId, productosIds)
+                : ventaService.realizarVenta(usuarioId, productosIds, sucursal);
         return ResponseEntity.ok(ventaModelAssembler.toModel(nuevaVenta, authentication));
     }
 

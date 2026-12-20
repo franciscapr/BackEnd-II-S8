@@ -284,4 +284,55 @@ class InventarioProductoIntegrationTest {
                 .content("{}"))
                 .andExpect(status().isForbidden());
     }
+
+    @Test
+    void rechazarStockInferiorALaSumaDeDosSucursales() throws Exception {
+        crearInventario();
+        inventarioService.registrarInventario(producto.getId(), Sucursal.SANTIAGO,
+                8, 5, 15, "Proveedor de prueba");
+
+        mvc.perform(put(PRODUCTOS + "/" + producto.getId()).with(csrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {"nombre":"Prueba","precio":14990,"stock":9}
+                    """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message")
+                        .value("Stock inferior al distribuido entre sucursales"));
+        org.junit.jupiter.api.Assertions.assertEquals(30, producto.getStock());
+    }
+
+    @Test
+    void aceptarStockIgualAlDistribuido() throws Exception {
+        crearInventario();
+        mvc.perform(put(PRODUCTOS + "/" + producto.getId()).with(csrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {"nombre":"Prueba","precio":14990,"stock":2}
+                    """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.stock").value(2));
+    }
+
+    @Test
+    void rechazarAltaConStockNegativo() throws Exception {
+        mvc.perform(post(PRODUCTOS).with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {"nombre":"Prueba","precio":14990,"stock":-1}
+                    """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("El stock debe ser cero o positivo"));
+    }
+
+    @Test
+    void rechazarSegundaRecepcionSinDuplicarExistencias() throws Exception {
+        InventarioSucursal inventario = crearInventario();
+        Long pedidoId = pedidoRepository.findByInventarioId(inventario.getId()).get(0).getId();
+        String ruta = INVENTARIO + "/pedidos/" + pedidoId + "/recibir";
+        mvc.perform(put(ruta).with(csrf())).andExpect(status().isOk());
+        mvc.perform(put(ruta).with(csrf())).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("El pedido ya fue procesado"));
+        org.junit.jupiter.api.Assertions.assertEquals(45, producto.getStock());
+        org.junit.jupiter.api.Assertions.assertEquals(17, inventario.getStock());
+    }
 }

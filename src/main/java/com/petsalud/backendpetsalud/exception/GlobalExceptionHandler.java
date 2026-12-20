@@ -43,6 +43,20 @@ public class GlobalExceptionHandler {
             "La venta debe contener al menos un producto",
             "Algunos productos no fueron encontrados",
             "El producto ya existe",
+            "Producto y sucursal obligatorios",
+            "Cantidades de inventario invalidas",
+            "Proveedor obligatorio",
+            "Producto ya registrado en la sucursal",
+            "Stock superior a las existencias disponibles",
+            "Pedido no encontrado",
+            "El pedido ya fue procesado",
+            "Debe indicar la sucursal de la venta",
+            "Producto no disponible en la sucursal",
+            "Inventario no encontrado",
+            "Stock insuficiente en la sucursal",
+            "El stock debe ser cero o positivo",
+            "Stock inferior al distribuido entre sucursales",
+            "El alta de producto no admite un ID",
             "Producto no encontrado"
     );
 

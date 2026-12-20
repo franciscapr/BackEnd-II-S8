@@ -3,6 +3,8 @@ package com.petsalud.backendpetsalud.security;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Import;
+import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
 import org.springframework.security.authentication.AuthenticationManager;
@@ -18,6 +20,7 @@ import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
 import static org.springframework.security.config.Customizer.withDefaults;
 
 @Configuration
+@Import(JwtConfig.class)
 @EnableWebSecurity
 public class SecurityConfig {
 
@@ -26,10 +29,11 @@ public class SecurityConfig {
 
     @Bean
     public SecurityFilterChain securityFilterChain(
-            HttpSecurity http) throws Exception {
+            HttpSecurity http, JwtAuthenticationConverter converter) throws Exception {
 
         http
             .csrf(csrf -> csrf
+                .ignoringRequestMatchers("/api/login")
                 .csrfTokenRepository(
                     CookieCsrfTokenRepository.withHttpOnlyFalse())
             )
@@ -108,7 +112,12 @@ public class SecurityConfig {
                     SessionCreationPolicy.STATELESS)
             )
 
-            .httpBasic(withDefaults());
+            .httpBasic(withDefaults())
+            .oauth2ResourceServer(oauth2 -> oauth2
+                .jwt(jwt -> jwt
+                    .jwtAuthenticationConverter(converter)
+                )
+            );
 
         return http.build();
     }

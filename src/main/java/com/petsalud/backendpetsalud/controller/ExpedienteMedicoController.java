@@ -112,6 +112,11 @@ public class ExpedienteMedicoController {
                 .descripcion(registro.getDescripcion())
                 .diagnostico(registro.getDiagnostico())
                 .tratamiento(registro.getTratamiento())
+                .vacunaAplicada(registro.getVacunaAplicada())
+                .resultadoLaboratorio(registro.getResultadoLaboratorio())
+                .proximoControl(registro.getProximoControl())
+                .proximaVacuna(registro.getProximaVacuna())
+                .proximaDesparasitacion(registro.getProximaDesparasitacion())
                 .build();
 
         ExpedienteMedico nuevoRegistro = expedienteMedicoService.agregarRegistro(

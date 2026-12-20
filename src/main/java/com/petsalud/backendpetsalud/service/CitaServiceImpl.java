@@ -25,6 +25,14 @@ public class CitaServiceImpl implements CitaService {
     private CitaRepository citaRepository;
 
     @Autowired
+    private jakarta.persistence.EntityManager entityManager;
+
+    @Autowired
+    private RecompensaService recompensaService;
+
+    private static final int PUNTOS_ATENCION = 10;
+
+    @Autowired
     private MascotaRepository mascotaRepository;
 
     @Autowired
@@ -127,6 +135,7 @@ public class CitaServiceImpl implements CitaService {
     }
 
     @Override
+    @org.springframework.transaction.annotation.Transactional
     public Cita actualizarEstadoCita(
             Long id, String nuevoEstado) {
 
@@ -146,7 +155,19 @@ public class CitaServiceImpl implements CitaService {
                         new IllegalArgumentException(
                                 "Cita no encontrada"));
 
-        // Actualizar solamente si el estado es valido
+        // Volver a leer bajo bloqueo incluso si el controlador ya consultó esta cita.
+        entityManager.refresh(cita, jakarta.persistence.LockModeType.PESSIMISTIC_WRITE);
+        boolean realizada = "Atendida".equals(nuevoEstado) || "Completada".equals(nuevoEstado);
+        if (realizada && !Boolean.TRUE.equals(cita.getPuntosOtorgados())
+                && cita.getMascota() != null && cita.getMascota().getPropietario() != null) {
+            recompensaService.agregarRecompensa(cita.getMascota().getPropietario().getId(),
+                    com.petsalud.backendpetsalud.entity.Recompensa.builder()
+                            .puntos(PUNTOS_ATENCION)
+                            .descripcion("Atención veterinaria N° " + cita.getId())
+                            .build());
+            cita.setPuntosOtorgados(true);
+        }
+
 
         cita.setEstado(nuevoEstado);
 

@@ -1,5 +1,6 @@
 package com.petsalud.reportes.controller;
 
+import com.petsalud.reportes.service.TendenciasService;
 import com.petsalud.reportes.dto.ReporteComercialDto;
 import com.petsalud.reportes.service.ReporteService;
 
@@ -31,7 +32,10 @@ public class ReporteController {
 
     private final ReporteService reporteService;
 
-    public ReporteController(ReporteService reporteService) {
+    private final TendenciasService tendencias;
+
+    public ReporteController(ReporteService reporteService, TendenciasService tendencias) {
+        this.tendencias = tendencias;
         this.reporteService = reporteService;
     }
 
@@ -63,6 +67,21 @@ public class ReporteController {
                         .withSelfRel()
         );
 
+        modelo.add(linkTo(methodOn(ReporteController.class).obtenerTendencias(null))
+                .withRel("tendencias"));
+        return ResponseEntity.ok(modelo);
+    }
+
+    @Operation(summary = "Tendencias mensuales y demanda de servicios",
+            description = "Meses con ventas y categorías inferidas de citas no canceladas. "
+                    + "Cada cita cuenta una vez, incluso si sigue agendada.")
+    @GetMapping(value = "/tendencias", produces = MediaTypes.HAL_JSON_VALUE)
+    public ResponseEntity<EntityModel<TendenciasService.Resumen>> obtenerTendencias(
+            @AuthenticationPrincipal Jwt jwt) {
+        var modelo = EntityModel.of(tendencias.generar(jwt.getTokenValue()));
+        modelo.add(linkTo(methodOn(ReporteController.class).obtenerTendencias(null)).withSelfRel());
+        modelo.add(linkTo(methodOn(ReporteController.class).obtenerReporteComercial(null))
+                .withRel("comercial"));
         return ResponseEntity.ok(modelo);
     }
 }

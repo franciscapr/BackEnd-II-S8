@@ -27,6 +27,9 @@ public class Cita {
 
     private String motivo;
 
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    private Boolean puntosOtorgados;
+
     // Relaciones
     @ManyToOne
     @JoinColumn(name = "mascota_id")

@@ -1,6 +1,10 @@
 package com.petsalud.reportes.controller;
 
 import com.petsalud.reportes.client.VentaClient;
+import com.petsalud.reportes.client.CitaClient;
+import com.petsalud.reportes.dto.VentaDto;
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
 import com.nimbusds.jose.jwk.source.ImmutableSecret;
 
 import org.junit.jupiter.api.Test;
@@ -35,6 +39,11 @@ class ReporteSecurityTest {
 
     @MockBean
     private VentaClient ventaClient;
+
+    @MockBean
+    private CitaClient citaClient;
+
+    private static final String TENDENCIAS = "/api/reportes/tendencias";
 
     private static final String URL =
             "/api/reportes/comercial";
@@ -177,5 +186,53 @@ class ReporteSecurityTest {
                 .header("Authorization", "Bearer " + token))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$._links.self.href").exists());
+    }
+
+    @Test
+    void agrupaPorMesOrdenaServiciosYExcluyeCanceladas() throws Exception {
+        String token = generarToken("ADMIN", false);
+        LocalDateTime enero = LocalDateTime.of(2026, 1, 12, 10, 0);
+        when(ventaClient.obtenerVentas(token)).thenReturn(List.of(
+                new VentaDto(1L, enero, BigDecimal.TEN, 1L, List.of(1L)),
+                new VentaDto(2L, enero.minusMonths(1), BigDecimal.ONE, 1L, List.of(1L)),
+                new VentaDto(3L, enero, BigDecimal.TEN, 1L, List.of(1L))));
+        when(citaClient.listar(token)).thenReturn(List.of(
+                new CitaClient.Cita("Agendada", "Vacunación anual"),
+                new CitaClient.Cita("Atendida", "VACUNA"),
+                new CitaClient.Cita("Cancelada", "Vacuna"),
+                new CitaClient.Cita("Confirmada", "Control")));
+        mockMvc.perform(get(TENDENCIAS).header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.comprasMensuales[0].periodo").value("2025-12"))
+                .andExpect(jsonPath("$.comprasMensuales[1].compras").value(2))
+                .andExpect(jsonPath("$.comprasMensuales[1].ingresos").value(20))
+                .andExpect(jsonPath("$.serviciosMasSolicitados[0].servicio").value("Vacunación"))
+                .andExpect(jsonPath("$.serviciosMasSolicitados[0].solicitudes").value(2))
+                .andExpect(jsonPath("$._links.comercial.href").exists());
+    }
+
+    @Test
+    void tendenciasSinDatos() throws Exception {
+        String token = generarToken("ADMIN", false);
+        when(ventaClient.obtenerVentas(token)).thenReturn(List.of());
+        when(citaClient.listar(token)).thenReturn(List.of());
+        mockMvc.perform(get(TENDENCIAS).header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.comprasMensuales").isEmpty())
+                .andExpect(jsonPath("$.serviciosMasSolicitados").isEmpty());
+    }
+
+    @Test
+    void tendenciasRequierenLogin() throws Exception {
+        mockMvc.perform(get(TENDENCIAS)).andExpect(status().isUnauthorized());
+        verifyNoInteractions(ventaClient, citaClient);
+    }
+
+    @Test
+    void clienteSinAccesoATendencias() throws Exception {
+        mockMvc.perform(get(TENDENCIAS).header("Authorization",
+                        "Bearer " + generarToken("CLIENTE", false)))
+                .andExpect(status().isForbidden());
+        verifyNoInteractions(ventaClient, citaClient);
     }
 }

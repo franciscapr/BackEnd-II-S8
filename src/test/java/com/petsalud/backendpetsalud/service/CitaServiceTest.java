@@ -32,6 +32,12 @@ class CitaServiceTest {
     private CitaRepository citaRepository;
 
     @Mock
+    private jakarta.persistence.EntityManager entityManager;
+
+    @Mock
+    private RecompensaService recompensaService;
+
+    @Mock
     private MascotaRepository mascotaRepository;
 
     @Mock
